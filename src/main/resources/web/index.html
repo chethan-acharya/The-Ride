@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>The Ride · SMVITM Campus Ride-Share (Team 05)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+    <canvas id="bgCanvas" class="bg-canvas" aria-hidden="true"></canvas>
+    <div class="bg-grid"></div>
+    <div class="bg-streaks" aria-hidden="true">
+        <span class="streak streak-h1"></span>
+        <span class="streak streak-h2"></span>
+        <span class="streak streak-v1"></span>
+        <span class="streak streak-v2"></span>
+    </div>
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+    <div class="bg-glow bg-glow-3"></div>
+
+    <!-- Top Navigation -->
+    <header class="topbar">
+        <div class="container topbar-inner">
+            <div class="brand">
+                <div class="brand-logo" aria-hidden="true">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+                        <path d="M5 17a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm14 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" stroke="currentColor" stroke-width="2"/>
+                        <path d="M8 14h4l3-6h3m-5 0h-3l-2 4" stroke="#22f29b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="brand-title">The Ride <span class="badge-team">TEAM 05</span></div>
+                    <div class="brand-sub">SMVITM Bantakal · AI &amp; DS · 25CSIP320</div>
+                </div>
+            </div>
+
+            <nav class="nav-tabs" aria-label="Primary Sections">
+                <a href="#corridor" class="nav-link active">Live Rides</a>
+                <a href="#fare-splitter" class="nav-link">Recursive Split</a>
+                <a href="#concurrency-arena" class="nav-link">Thread Race</a>
+                <a href="#leaderboard-section" class="nav-link">Leaderboard</a>
+                <a href="#rubric-section" class="nav-link">OOP Rubric</a>
+            </nav>
+
+            <div class="engine-status" id="engineStatusPill">
+                <span class="pulse-dot"></span>
+                <span id="engineStatusText">Connecting Java Engine...</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="container main-content">
+        <!-- Hero & Interactive SVG Campus Corridor -->
+        <section class="hero-grid" id="corridor">
+            <div class="hero-copy card glass-card">
+                <div class="eyebrow">
+                    <span class="tag-mint">CAMPUS MOBILITY NETWORK</span>
+                    <span class="mono-dim">com.ride.*</span>
+                </div>
+                <h1>Share empty pillion seats.<br /><span class="text-gradient">Split petrol &amp; EV fares.</span></h1>
+                <p class="lead">
+                    Built for <strong>SMVITM Bantakal</strong> commuters traveling along the Udupi – Manipal – Katapady – Shirva – Bantakal corridor. Powered live by a 3-level Java OOP hierarchy, recursive multi-stop fare splitting, and synchronized <code>RiderRequestThread</code> seat allocation.
+                </p>
+
+                <div class="telemetry-strip">
+                    <div class="metric-box">
+                        <span class="metric-label">Vehicles Created</span>
+                        <strong class="metric-value mono" id="statVehicles">0</strong>
+                    </div>
+                    <div class="metric-box">
+                        <span class="metric-label">Active Rides</span>
+                        <strong class="metric-value mono" id="statRides">0</strong>
+                    </div>
+                    <div class="metric-box">
+                        <span class="metric-label">Open Pillion Seats</span>
+                        <strong class="metric-value mono text-mint" id="statOpenSeats">0</strong>
+                    </div>
+                    <div class="metric-box">
+                        <span class="metric-label">Coupons Active</span>
+                        <strong class="metric-value mono text-amber">3</strong>
+                    </div>
+                </div>
+
+                <div class="coupon-pills">
+                    <span class="coupon-caption">Campus Coupons:</span>
+                    <button type="button" class="coupon-chip" data-coupon="SMVITM20"><code>SMVITM20</code> 20% off</button>
+                    <button type="button" class="coupon-chip" data-coupon="ECORIDE"><code>ECORIDE</code> 25% off</button>
+                    <button type="button" class="coupon-chip" data-coupon="FIRSTPILLION"><code>FIRSTPILLION</code> 15% off</button>
+                </div>
+            </div>
+
+            <!-- Interactive Corridor Map -->
+            <div class="corridor-card card glass-card">
+                <div class="card-header">
+                    <div>
+                        <h2>Live Bantakal Corridor Map</h2>
+                        <p class="subtext">Click any stop to inspect distances from <code>Distances[stop][stop]</code></p>
+                    </div>
+                    <span class="badge-outline mono" id="selectedStopBadge">UDUPI_BUS_STAND</span>
+                </div>
+
+                <div class="svg-map-wrap">
+                    <svg viewBox="0 0 640 240" class="corridor-svg" id="corridorSvg" role="img" aria-label="SMVITM Campus Route Map">
+                        <defs>
+                            <linearGradient id="routeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                                <stop offset="0%" stop-color="#38bdf8" />
+                                <stop offset="50%" stop-color="#22f29b" />
+                                <stop offset="100%" stop-color="#ffb020" />
+                            </linearGradient>
+                            <filter id="glow">
+                                <feGaussianBlur stdDeviation="3.5" result="coloredBlur"/>
+                                <feMerge>
+                                    <feMergeNode in="coloredBlur"/>
+                                    <feMergeNode in="SourceGraphic"/>
+                                </feMerge>
+                            </filter>
+                        </defs>
+
+                        <!-- Main Corridor Path -->
+                        <path d="M 55 150 C 120 65, 190 65, 235 120 S 360 185, 430 120 S 535 75, 585 110"
+                              fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="10" stroke-linecap="round"/>
+                        <path id="activeRoutePath" d="M 55 150 C 120 65, 190 65, 235 120 S 360 185, 430 120 S 535 75, 585 110"
+                              fill="none" stroke="url(#routeGrad)" stroke-width="4" stroke-linecap="round"
+                              stroke-dasharray="8 6" class="animated-dash"/>
+
+                        <!-- Animated Scooters -->
+                        <g class="scooter-dot" filter="url(#glow)">
+                            <circle r="7" fill="#22f29b">
+                                <animateMotion dur="9s" repeatCount="indefinite"
+                                    path="M 55 150 C 120 65, 190 65, 235 120 S 360 185, 430 120 S 535 75, 585 110" />
+                            </circle>
+                        </g>
+                        <g class="scooter-dot" filter="url(#glow)">
+                            <circle r="5.5" fill="#ffb020">
+                                <animateMotion dur="12s" begin="3s" repeatCount="indefinite"
+                                    path="M 145 86 C 195 85, 210 105, 235 120 S 360 185, 430 120 S 535 75, 585 110" />
+                            </circle>
+                        </g>
+
+                        <!-- Stop Nodes -->
+                        <g class="map-stop active" data-stop-idx="0" transform="translate(55, 150)">
+                            <circle r="11" class="stop-ring"/>
+                            <circle r="5.5" class="stop-core"/>
+                            <text y="28" text-anchor="middle" class="stop-lbl">Udupi</text>
+                            <text y="41" text-anchor="middle" class="stop-km" id="kmStop0">0.0 km</text>
+                        </g>
+                        <g class="map-stop" data-stop-idx="1" transform="translate(150, 84)">
+                            <circle r="11" class="stop-ring"/>
+                            <circle r="5.5" class="stop-core"/>
+                            <text y="-18" text-anchor="middle" class="stop-lbl">Manipal</text>
+                            <text y="26" text-anchor="middle" class="stop-km" id="kmStop1">5.2 km</text>
+                        </g>
+                        <g class="map-stop" data-stop-idx="2" transform="translate(245, 124)">
+                            <circle r="11" class="stop-ring"/>
+                            <circle r="5.5" class="stop-core"/>
+                            <text y="28" text-anchor="middle" class="stop-lbl">Katapady</text>
+                            <text y="41" text-anchor="middle" class="stop-km" id="kmStop2">8.4 km</text>
+                        </g>
+                        <g class="map-stop" data-stop-idx="3" transform="translate(362, 156)">
+                            <circle r="11" class="stop-ring"/>
+                            <circle r="5.5" class="stop-core"/>
+                            <text y="28" text-anchor="middle" class="stop-lbl">Shirva X</text>
+                            <text y="41" text-anchor="middle" class="stop-km" id="kmStop3">10.8 km</text>
+                        </g>
+                        <g class="map-stop" data-stop-idx="4" transform="translate(468, 102)">
+                            <circle r="11" class="stop-ring"/>
+                            <circle r="5.5" class="stop-core"/>
+                            <text y="-18" text-anchor="middle" class="stop-lbl">Bantakal</text>
+                            <text y="26" text-anchor="middle" class="stop-km" id="kmStop4">12.9 km</text>
+                        </g>
+                        <g class="map-stop destination" data-stop-idx="5" transform="translate(585, 110)">
+                            <circle r="13" class="stop-ring"/>
+                            <circle r="6.5" class="stop-core"/>
+                            <text y="-20" text-anchor="middle" class="stop-lbl">SMVITM</text>
+                            <text y="28" text-anchor="middle" class="stop-km" id="kmStop5">14.6 km</text>
+                        </g>
+                    </svg>
+                </div>
+
+                <div class="corridor-footer">
+                    <div class="dispatch-compare">
+                        <span class="pill-petrol">Scooter: <strong>₹2.68/km</strong></span>
+                        <span class="pill-ev">ElectricScooter: <strong>₹0.49/km</strong> (0g CO₂)</span>
+                    </div>
+                    <span class="mono-dim" style="font-size:12px;">Dynamic Method Dispatch: calculateCostPerKm()</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Post a Ride + Live Rides Board -->
+        <section class="workspace-grid">
+            <!-- Left: Post Ride Form with Sample Input Parser -->
+            <div class="card glass-card post-ride-card">
+                <div class="card-header">
+                    <div>
+                        <h2>Post Campus Ride</h2>
+                        <p class="subtext">String parser: <code>ORIGIN-&gt;DESTINATION@HH:MM</code></p>
+                    </div>
+                    <span class="tag-cyan mono">String + Wrappers</span>
+                </div>
+
+                <form id="createRideForm" class="stack-form">
+                    <div class="field">
+                        <label for="routeInput">Formatted Route Spec</label>
+                        <input id="routeInput" type="text" class="mono" value="UDUPI_BUS_STAND->COLLEGE@08:30" required />
+                        <div class="preset-chips">
+                            <button type="button" class="mini-chip" data-route="UDUPI_BUS_STAND->COLLEGE@08:30">Udupi @08:30</button>
+                            <button type="button" class="mini-chip" data-route="MANIPAL_TIGER_CIRCLE->COLLEGE@08:45">Manipal @08:45</button>
+                            <button type="button" class="mini-chip" data-route="KATAPADY_JN->COLLEGE@09:10">Katapady @09:10</button>
+                            <button type="button" class="mini-chip" data-route="COLLEGE->UDUPI_BUS_STAND@17:00">Return @17:00</button>
+                        </div>
+                    </div>
+
+                    <div class="field-row">
+                        <div class="field">
+                            <label for="ownerNameInput">Rider / Owner</label>
+                            <input id="ownerNameInput" type="text" placeholder="e.g. Chethan Acharya" value="Chethan Acharya" required />
+                        </div>
+                        <div class="field">
+                            <label for="seatsInput">Pillion Seats</label>
+                            <select id="seatsInput">
+                                <option value="1">1 Pillion Seat</option>
+                                <option value="2" selected>2 Pillion Seats</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label>Vehicle Class (3-Level Hierarchy)</label>
+                        <div class="vehicle-toggle">
+                            <label class="v-opt">
+                                <input type="radio" name="vehicleType" value="Scooter" />
+                                <span>
+                                    <strong>Scooter</strong>
+                                    <small>Petrol · ₹2.68/km</small>
+                                </span>
+                            </label>
+                            <label class="v-opt">
+                                <input type="radio" name="vehicleType" value="ElectricScooter" checked />
+                                <span>
+                                    <strong>ElectricScooter</strong>
+                                    <small>EV · ₹0.49/km</small>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="field-row">
+                        <div class="field">
+                            <label for="modelNameInput">Scooter Model</label>
+                            <input id="modelNameInput" type="text" value="Ather 450X" required />
+                        </div>
+                        <div class="field" id="batteryField">
+                            <label for="batteryInput">Battery %</label>
+                            <input id="batteryInput" type="number" min="15" max="100" value="94" />
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary full-width">
+                        <span>Publish Ride Offer</span>
+                        <span class="mono" style="font-size:12px;">+1 Vehicle</span>
+                    </button>
+                </form>
+
+                <div class="exception-tester">
+                    <div class="ex-title">Live Exception Demo (M4)</div>
+                    <p class="subtext">Test custom checked exceptions directly against the Java engine:</p>
+                    <div class="ex-btns">
+                        <button type="button" id="triggerRouteMismatchBtn" class="btn btn-danger-outline">Trigger RouteMismatchException</button>
+                        <button type="button" id="triggerNoSeatsBtn" class="btn btn-warn-outline">Trigger NoSeatsLeftException</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Live Ride Feed -->
+            <div class="card glass-card rides-feed-card">
+                <div class="card-header wrap-header">
+                    <div>
+                        <h2>Live Pillion Ride Board</h2>
+                        <p class="subtext">Synchronized seat booking &amp; <code>RideStatus</code> lifecycle</p>
+                    </div>
+                    <div class="status-filters" id="statusFilterBar">
+                        <button type="button" class="filter-pill active" data-status="ALL">ALL</button>
+                        <button type="button" class="filter-pill" data-status="OPEN">OPEN</button>
+                        <button type="button" class="filter-pill" data-status="FULL">FULL</button>
+                        <button type="button" class="filter-pill" data-status="ON_THE_WAY">ON_THE_WAY</button>
+                        <button type="button" class="filter-pill" data-status="COMPLETED">COMPLETED</button>
+                    </div>
+                </div>
+
+                <div id="ridesList" class="rides-list">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Recursive Multi-Stop Fare Splitter & 2D Matrix -->
+        <section class="card glass-card section-block" id="fare-splitter">
+            <div class="card-header wrap-header">
+                <div>
+                    <div class="eyebrow"><span class="tag-mint">M1 &amp; M2 RECURSION + 2D ARRAY</span></div>
+                    <h2>Recursive Multi-Stop Fare Split Calculator</h2>
+                    <p class="subtext">Calls <code>RouteMatrix.multiStopFareSplit(stopIndices, ridersPerLeg, vehicle, 0)</code> recursively across <code>DISTANCES[stop][stop]</code></p>
+                </div>
+                <div class="split-controls-inline">
+                    <select id="splitVehicleSelect">
+                        <option value="Scooter">Scooter (Petrol · ₹2.68/km)</option>
+                        <option value="ElectricScooter" selected>ElectricScooter (EV · ₹0.49/km)</option>
+                    </select>
+                    <input id="splitCouponInput" type="text" placeholder="Coupon (e.g. SMVITM20)" value="SMVITM20" class="mono" style="width:170px;" />
+                    <button type="button" id="runSplitBtn" class="btn btn-primary">Compute Recursive Split</button>
+                </div>
+            </div>
+
+            <div class="splitter-grid">
+                <div class="stop-chain-panel">
+                    <h3>1. Select Corridor Stops &amp; Riders Sharing Each Leg</h3>
+                    <div class="stop-checkboxes" id="splitStopsCheckboxes">
+                        <!-- Checkboxes populated by JS -->
+                    </div>
+                    <div id="legRidersInputs" class="leg-riders-grid"></div>
+                </div>
+
+                <div class="recursion-trace-panel">
+                    <div class="trace-summary-row" id="splitSummaryCards">
+                        <!-- Summary cards -->
+                    </div>
+                    <h3>2. Recursive Call Stack Trace</h3>
+                    <div id="recursionFrames" class="recursion-frames"></div>
+                </div>
+            </div>
+
+            <details class="matrix-details">
+                <summary>View Full 2D Array: <code>RouteMatrix.DISTANCES[6][6]</code> (km)</summary>
+                <div class="table-scroll">
+                    <table class="matrix-table" id="distanceMatrixTable"></table>
+                </div>
+            </details>
+        </section>
+
+        <!-- Concurrency Race Arena -->
+        <section class="card glass-card section-block" id="concurrency-arena">
+            <div class="card-header wrap-header">
+                <div>
+                    <div class="eyebrow"><span class="tag-cyan">M4 MULTITHREADING ARENA</span></div>
+                    <h2>Competing <code>RiderRequestThread</code> Simulator</h2>
+                    <p class="subtext">Spawns Java threads sharing one <code>RideOffer</code> using <code>synchronized</code>, <code>wait()</code> / <code>notifyAll()</code>, and <code>join()</code></p>
+                </div>
+                <div class="race-controls">
+                    <label class="inline-lbl">Seats:
+                        <select id="raceSeatsSelect">
+                            <option value="1">1 Seat</option>
+                            <option value="2" selected>2 Seats</option>
+                        </select>
+                    </label>
+                    <label class="inline-lbl">Vehicle:
+                        <select id="raceVehicleSelect">
+                            <option value="true" selected>ElectricScooter</option>
+                            <option value="false">Petrol Scooter</option>
+                        </select>
+                    </label>
+                    <button type="button" id="launchRaceBtn" class="btn btn-cyan">Launch Competing Threads</button>
+                </div>
+            </div>
+
+            <div class="race-input-row">
+                <label for="raceRidersInput">Competing Student Threads (comma-separated):</label>
+                <input id="raceRidersInput" type="text" value="Ananya, Rohan, Kiran, Diya, Vikram" />
+            </div>
+
+            <div class="race-grid">
+                <div class="race-lanes" id="raceLanes">
+                    <div class="empty-hint">Click <strong>Launch Competing Threads</strong> to watch 5 Java threads race for limited pillion seats.</div>
+                </div>
+                <div class="race-console-wrap">
+                    <div class="console-bar">
+                        <span>Java Thread Monitor Log</span>
+                        <span class="mono-dim">synchronized · wait() · notifyAll() · join()</span>
+                    </div>
+                    <pre class="race-console" id="raceConsoleLog">// Ready to launch RiderRequestThread pool...</pre>
+                </div>
+            </div>
+        </section>
+
+        <!-- Eco Leaderboard + Rubric Explorer -->
+        <section class="bottom-grid">
+            <div class="card glass-card" id="leaderboard-section">
+                <div class="card-header">
+                    <div>
+                        <div class="eyebrow"><span class="tag-amber">BONUS CHALLENGE</span></div>
+                        <h2>SMVITM Eco-Rider Leaderboard</h2>
+                        <p class="subtext">Top campus commuters ranked by shared rides, ₹ saved, and CO₂ offset</p>
+                    </div>
+                </div>
+                <div id="leaderboardList" class="leaderboard-list"></div>
+            </div>
+
+            <div class="card glass-card" id="rubric-section">
+                <div class="card-header">
+                    <div>
+                        <div class="eyebrow"><span class="tag-mint">25CSIP320 COMPLIANCE</span></div>
+                        <h2>OOP Architecture &amp; Rubric Map</h2>
+                        <p class="subtext">Every Team 05 &amp; M1–M5 syllabus requirement verified in code</p>
+                    </div>
+                </div>
+                <div class="rubric-list">
+                    <div class="rubric-item">
+                        <span class="rubric-badge">M1 &amp; M2</span>
+                        <div>
+                            <strong>Packages, 2D Array, Overloaded Ctors, Static/Final, Inner Class, Recursion, Switch</strong>
+                            <small><code>com.ride.{vehicle,trip,matching,exception}</code> · <code>DISTANCES[6][6]</code> · <code>BookingReceipt</code> · <code>multiStopFareSplit()</code> · <code>CampusRideConsoleApp</code></small>
+                        </div>
+                    </div>
+                    <div class="rubric-item">
+                        <span class="rubric-badge">M3</span>
+                        <div>
+                            <strong>3-Level Hierarchy, Dynamic Method Dispatch &amp; JDK 9+ Interface</strong>
+                            <small><code>CampusVehicle</code> (abstract) → <code>Scooter</code> → <code>ElectricScooter</code> overriding <code>calculateCostPerKm()</code> · <code>Shareable</code> (default, static, private)</small>
+                        </div>
+                    </div>
+                    <div class="rubric-item">
+                        <span class="rubric-badge">M4</span>
+                        <div>
+                            <strong>Custom Exceptions &amp; Synchronized Multithreading</strong>
+                            <small><code>NoSeatsLeftException</code>, <code>RouteMismatchException</code> · <code>RiderRequestThread</code> using <code>synchronized</code>, <code>wait()</code>/<code>notifyAll()</code>, <code>join()</code></small>
+                        </div>
+                    </div>
+                    <div class="rubric-item">
+                        <span class="rubric-badge">M5 &amp; Tests</span>
+                        <div>
+                            <strong>Enum values()/valueOf(), Wrappers, String Parsing &amp; 6 JUnit Tests</strong>
+                            <small><code>RideStatus</code> · <code>Integer</code>/<code>Double</code>/<code>Boolean</code> · <code>"UDUPI_BUS_STAND->COLLEGE@08:30"</code> · <code>CampusRideTest.java</code></small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Booking Modal -->
+    <div class="modal-backdrop hidden" id="bookingModal">
+        <div class="modal-card card">
+            <div class="card-header">
+                <div>
+                    <h3 id="modalRideTitle">Book Pillion Seat</h3>
+                    <p class="subtext mono" id="modalRideRoute"></p>
+                </div>
+                <button type="button" class="icon-close" id="closeModalBtn" aria-label="Close modal">✕</button>
+            </div>
+            <form id="bookSeatForm" class="stack-form">
+                <input type="hidden" id="modalRideId" />
+                <div class="field">
+                    <label for="bookRiderName">Your Name (Student)</label>
+                    <input id="bookRiderName" type="text" value="Sneha Bhat" required />
+                </div>
+                <div class="field-row">
+                    <div class="field">
+                        <label for="bookPickup">Pickup Stop</label>
+                        <select id="bookPickup"></select>
+                    </div>
+                    <div class="field">
+                        <label for="bookDrop">Drop Stop</label>
+                        <select id="bookDrop"></select>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="bookCoupon">Campus Coupon (optional)</label>
+                    <input id="bookCoupon" type="text" class="mono" placeholder="SMVITM20 / ECORIDE / FIRSTPILLION" value="SMVITM20" />
+                    <small id="couponLiveHint" class="mono-dim"></small>
+                </div>
+                <button type="submit" class="btn btn-primary full-width">Confirm Synchronized Seat Booking</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+    <footer class="footer container">
+        <span>Team 05 · The Ride (Campus Ride-Share) · SMVITM Bantakal · Department of AI &amp; DS</span>
+        <span class="mono-dim">25CSIP320 · Java OOP Micro-Project</span>
+    </footer>
+
+    <script src="app.js"></script>
+</body>
+</html>
