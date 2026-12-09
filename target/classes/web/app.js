@@ -76,13 +76,10 @@
         $("selectedStopBadge").textContent = state.stops[idx].code;
         state.distances[idx].forEach((km, targetIdx) => {
             const labelEl = $(`kmStop${targetIdx}`);
-            if (labelEl) {
-                labelEl.textContent = `${Number(km).toFixed(1)} km`;
-            }
+            if (labelEl) labelEl.textContent = `${Number(km).toFixed(1)} km`;
         });
         document.querySelectorAll(".map-stop").forEach((node) => {
-            const nodeIdx = Number(node.dataset.stopIdx);
-            node.classList.toggle("active", nodeIdx === idx);
+            node.classList.toggle("active", Number(node.dataset.stopIdx) === idx);
         });
     }
 
@@ -344,11 +341,8 @@
                 riders: $("raceRidersInput").value
             });
 
-            if (data.state) {
-                applyServerState(data.state);
-            }
+            if (data.state) applyServerState(data.state);
 
-            // Summarize final outcome per thread
             const threadResults = new Map();
             data.events.forEach((ev) => {
                 if (ev.status === "BOOKED" || ev.status === "NO_SEATS" || ev.status === "ROUTE_MISMATCH") {
@@ -356,12 +350,11 @@
                 }
             });
 
-            const lanesEl = $("raceLanes");
-            lanesEl.innerHTML = Array.from(threadResults.values()).map((ev) => `
+            $("raceLanes").innerHTML = Array.from(threadResults.values()).map((ev) => `
                 <div class="lane-card">
                     <div class="lane-top">
                         <span><strong>${escapeHtml(ev.threadName)}</strong></span>
-                        <span class="mono" style="color:${ev.status === "BOOKED" ? "#22f29b" : (ev.status === "NO_SEATS" ? "#ff5a6e" : "#ffb020")};">${escapeHtml(ev.status)}</span>
+                        <span class="mono" style="color:${ev.status === "BOOKED" ? "#22f29b" : (ev.status === "NO_SEATS" ? "#ff5a6e" : "#ff8a1f")};">${escapeHtml(ev.status)}</span>
                     </div>
                     <div class="lane-bar-bg">
                         <div class="lane-bar-fill fill-${escapeHtml(ev.status)}"></div>
@@ -384,8 +377,7 @@
     }
 
     function renderLeaderboard() {
-        const el = $("leaderboardList");
-        el.innerHTML = state.leaderboard.slice(0, 6).map((entry, idx) => `
+        $("leaderboardList").innerHTML = state.leaderboard.slice(0, 6).map((entry, idx) => `
             <div class="lb-row">
                 <div class="lb-rank">#${idx + 1}</div>
                 <div>
@@ -400,8 +392,139 @@
         `).join("");
     }
 
+    function initMotionEffects() {
+        // 1. 3D Mouse Tilt on Hero Showcase
+        const showcase = $("heroShowcase");
+        const hero = $("hero");
+        if (showcase && hero && window.matchMedia("(pointer: fine)").matches) {
+            hero.addEventListener("pointermove", (e) => {
+                const rect = hero.getBoundingClientRect();
+                const nx = (e.clientX - rect.left) / rect.width - 0.5;
+                const ny = (e.clientY - rect.top) / rect.height - 0.5;
+                showcase.style.transform = `perspective(1200px) rotateY(${(nx * 5).toFixed(2)}deg) rotateX(${(-ny * 4).toFixed(2)}deg)`;
+            });
+            hero.addEventListener("pointerleave", () => {
+                showcase.style.transform = "perspective(1200px) rotateY(0deg) rotateX(0deg)";
+            });
+        }
+
+        // 2. Spotlight Cursor Glow across Bento Cards
+        document.querySelectorAll(".spotlight-card").forEach((card) => {
+            card.addEventListener("pointermove", (e) => {
+                const r = card.getBoundingClientRect();
+                card.style.setProperty("--mx", `${e.clientX - r.left}px`);
+                card.style.setProperty("--my", `${e.clientY - r.top}px`);
+            });
+        });
+
+        // 3. Scroll-Triggered Reveal Animations
+        const revealEls = document.querySelectorAll("[data-reveal]");
+        if ("IntersectionObserver" in window) {
+            const io = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add("revealed");
+                        io.unobserve(entry.target);
+                    }
+                });
+            }, { threshold: 0.12 });
+            revealEls.forEach((el) => io.observe(el));
+        } else {
+            revealEls.forEach((el) => el.classList.add("revealed"));
+        }
+    }
+
+    function initBackgroundNetwork() {
+        const canvas = $("bgCanvas");
+        if (!canvas) return;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+
+        const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const palette = ["#22f29b", "#38bdf8", "#ff8a1f"];
+        let width = 0;
+        let height = 0;
+        let nodes = [];
+
+        function resize() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const count = Math.min(54, Math.max(24, Math.floor((width * height) / 26000)));
+            nodes = Array.from({ length: count }, (_, idx) => ({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                vx: (Math.random() - 0.5) * 0.48,
+                vy: (Math.random() - 0.5) * 0.48,
+                r: 1.4 + Math.random() * 1.9,
+                color: palette[idx % palette.length],
+                phase: Math.random() * Math.PI * 2
+            }));
+        }
+
+        resize();
+        window.addEventListener("resize", resize);
+
+        function drawFrame(now) {
+            ctx.clearRect(0, 0, width, height);
+
+            for (let i = 0; i < nodes.length; i++) {
+                const n = nodes[i];
+                if (!prefersReduced) {
+                    n.x += n.vx;
+                    n.y += n.vy;
+                    if (n.x < -20) n.x = width + 20;
+                    if (n.x > width + 20) n.x = -20;
+                    if (n.y < -20) n.y = height + 20;
+                    if (n.y > height + 20) n.y = -20;
+                }
+
+                for (let j = i + 1; j < nodes.length; j++) {
+                    const m = nodes[j];
+                    const dx = m.x - n.x;
+                    const dy = m.y - n.y;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist < 150) {
+                        const alpha = (1 - dist / 150) * 0.16;
+                        ctx.strokeStyle = `rgba(56, 189, 248, ${alpha.toFixed(3)})`;
+                        ctx.lineWidth = 1;
+                        ctx.beginPath();
+                        ctx.moveTo(n.x, n.y);
+                        ctx.lineTo(m.x, m.y);
+                        ctx.stroke();
+
+                        if (!prefersReduced && (i + j) % 7 === 0) {
+                            const t = ((now * 0.00035) + (i * 0.17)) % 1;
+                            const px = n.x + dx * t;
+                            const py = n.y + dy * t;
+                            ctx.fillStyle = `rgba(34, 242, 155, ${(alpha * 2.6).toFixed(3)})`;
+                            ctx.beginPath();
+                            ctx.arc(px, py, 1.5, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    }
+                }
+
+                const pulse = 0.65 + 0.35 * Math.sin(now * 0.002 + n.phase);
+                ctx.globalAlpha = 0.45 * pulse;
+                ctx.fillStyle = n.color;
+                ctx.beginPath();
+                ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+
+            if (!prefersReduced) requestAnimationFrame(drawFrame);
+        }
+
+        requestAnimationFrame(drawFrame);
+    }
+
     function wireEvents() {
-        // Corridor SVG stop clicks
         document.querySelectorAll(".map-stop").forEach((node) => {
             node.addEventListener("click", () => {
                 state.selectedStopIndex = Number(node.dataset.stopIdx);
@@ -409,24 +532,19 @@
             });
         });
 
-        // Preset route chips
         document.querySelectorAll(".mini-chip").forEach((chip) => {
-            chip.addEventListener("click", () => {
-                $("routeInput").value = chip.dataset.route;
-            });
+            chip.addEventListener("click", () => { $("routeInput").value = chip.dataset.route; });
         });
 
-        // Coupon chips
         document.querySelectorAll(".coupon-chip").forEach((chip) => {
             chip.addEventListener("click", () => {
                 $("splitCouponInput").value = chip.dataset.coupon;
                 $("bookCoupon").value = chip.dataset.coupon;
-                showToast("Coupon Copied", `${chip.dataset.coupon} applied to fare splitter & booking form.`);
+                showToast("Coupon Applied", `${chip.dataset.coupon} applied to fare splitter & booking form.`);
                 computeRecursiveFareSplit();
             });
         });
 
-        // Vehicle type radio updates model & battery field
         document.querySelectorAll("input[name='vehicleType']").forEach((radio) => {
             radio.addEventListener("change", () => {
                 const isEv = radio.value === "ElectricScooter";
@@ -435,7 +553,6 @@
             });
         });
 
-        // Create Ride Form
         $("createRideForm").addEventListener("submit", async (e) => {
             e.preventDefault();
             const vehicleType = document.querySelector("input[name='vehicleType']:checked").value;
@@ -455,7 +572,6 @@
             }
         });
 
-        // Status filter pills
         document.querySelectorAll("#statusFilterBar .filter-pill").forEach((pill) => {
             pill.addEventListener("click", () => {
                 document.querySelectorAll("#statusFilterBar .filter-pill").forEach((p) => p.classList.remove("active"));
@@ -465,7 +581,6 @@
             });
         });
 
-        // Modal actions
         $("closeModalBtn").addEventListener("click", closeBookingModal);
         $("bookingModal").addEventListener("click", (e) => {
             if (e.target === $("bookingModal")) closeBookingModal();
@@ -493,7 +608,6 @@
             }
         });
 
-        // Exception testers
         $("triggerRouteMismatchBtn").addEventListener("click", async () => {
             const firstRide = state.rides[0];
             if (!firstRide) return;
@@ -533,103 +647,9 @@
         $("launchRaceBtn").addEventListener("click", launchConcurrencyRace);
     }
 
-    function initBackgroundNetwork() {
-        const canvas = $("bgCanvas");
-        if (!canvas) return;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
-
-        const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const palette = ["#22f29b", "#38bdf8", "#ffb020"];
-        let width = 0;
-        let height = 0;
-        let nodes = [];
-
-        function resize() {
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
-            width = window.innerWidth;
-            height = window.innerHeight;
-            canvas.width = Math.floor(width * dpr);
-            canvas.height = Math.floor(height * dpr);
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-            const count = Math.min(52, Math.max(22, Math.floor((width * height) / 28000)));
-            nodes = Array.from({ length: count }, (_, idx) => ({
-                x: Math.random() * width,
-                y: Math.random() * height,
-                vx: (Math.random() - 0.5) * 0.45,
-                vy: (Math.random() - 0.5) * 0.45,
-                r: 1.4 + Math.random() * 1.9,
-                color: palette[idx % palette.length],
-                phase: Math.random() * Math.PI * 2
-            }));
-        }
-
-        resize();
-        window.addEventListener("resize", resize);
-
-        function drawFrame(now) {
-            ctx.clearRect(0, 0, width, height);
-
-            for (let i = 0; i < nodes.length; i++) {
-                const n = nodes[i];
-                if (!prefersReduced) {
-                    n.x += n.vx;
-                    n.y += n.vy;
-                    if (n.x < -20) n.x = width + 20;
-                    if (n.x > width + 20) n.x = -20;
-                    if (n.y < -20) n.y = height + 20;
-                    if (n.y > height + 20) n.y = -20;
-                }
-
-                // Draw connections to nearby nodes
-                for (let j = i + 1; j < nodes.length; j++) {
-                    const m = nodes[j];
-                    const dx = m.x - n.x;
-                    const dy = m.y - n.y;
-                    const dist = Math.hypot(dx, dy);
-                    if (dist < 145) {
-                        const alpha = (1 - dist / 145) * 0.17;
-                        ctx.strokeStyle = `rgba(56, 189, 248, ${alpha.toFixed(3)})`;
-                        ctx.lineWidth = 1;
-                        ctx.beginPath();
-                        ctx.moveTo(n.x, n.y);
-                        ctx.lineTo(m.x, m.y);
-                        ctx.stroke();
-
-                        // Occasional animated pulse dot traveling along the link
-                        if (!prefersReduced && (i + j) % 7 === 0) {
-                            const t = ((now * 0.00035) + (i * 0.17)) % 1;
-                            const px = n.x + dx * t;
-                            const py = n.y + dy * t;
-                            ctx.fillStyle = `rgba(34, 242, 155, ${(alpha * 2.6).toFixed(3)})`;
-                            ctx.beginPath();
-                            ctx.arc(px, py, 1.5, 0, Math.PI * 2);
-                            ctx.fill();
-                        }
-                    }
-                }
-
-                // Draw glowing node
-                const pulse = 0.65 + 0.35 * Math.sin(now * 0.002 + n.phase);
-                ctx.globalAlpha = 0.45 * pulse;
-                ctx.fillStyle = n.color;
-                ctx.beginPath();
-                ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.globalAlpha = 1;
-            }
-
-            if (!prefersReduced) {
-                requestAnimationFrame(drawFrame);
-            }
-        }
-
-        requestAnimationFrame(drawFrame);
-    }
-
     async function bootstrap() {
         initBackgroundNetwork();
+        initMotionEffects();
         wireEvents();
         try {
             const data = await api("/api/state");
